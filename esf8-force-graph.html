@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESF #8: The Interconnected Response Ecosystem</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Subtle map pattern background */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                repeating-linear-gradient(0deg, transparent, transparent 35px, rgba(255,255,255,.02) 35px, rgba(255,255,255,.02) 36px),
+                repeating-linear-gradient(90deg, transparent, transparent 35px, rgba(255,255,255,.02) 35px, rgba(255,255,255,.02) 36px);
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        #title {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffffff;
+            font-size: 32px;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-align: center;
+            z-index: 1000;
+            text-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+
+        #graph {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .node {
+            cursor: grab;
+            transition: opacity 0.3s ease;
+        }
+
+        .node:active {
+            cursor: grabbing;
+        }
+
+        .node circle {
+            stroke: #fff;
+            stroke-width: 2px;
+            filter: drop-shadow(0 0 8px currentColor);
+        }
+
+        .node.incident circle {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                filter: drop-shadow(0 0 15px #ff4444);
+            }
+            50% {
+                filter: drop-shadow(0 0 30px #ff4444);
+            }
+        }
+
+        .node text {
+            fill: white;
+            text-anchor: middle;
+            font-size: 12px;
+            font-weight: 600;
+            pointer-events: none;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            user-select: none;
+        }
+
+        .node.incident text {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .link {
+            stroke-width: 2px;
+            stroke-opacity: 0.6;
+            fill: none;
+            transition: opacity 0.3s ease, stroke-width 0.3s ease;
+        }
+
+        .link.glow {
+            filter: drop-shadow(0 0 4px currentColor);
+        }
+
+        .node.dimmed {
+            opacity: 0.15;
+        }
+
+        .link.dimmed {
+            opacity: 0.05;
+        }
+
+        .node.highlighted circle {
+            stroke-width: 3px;
+            filter: drop-shadow(0 0 20px currentColor);
+        }
+
+        .link.highlighted {
+            stroke-width: 3px;
+            stroke-opacity: 0.9;
+            filter: drop-shadow(0 0 8px currentColor);
+        }
+
+        #legend {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(0,0,0,0.6);
+            padding: 20px;
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body>
+    <div id="title">ESF #8: The Interconnected Response Ecosystem</div>
+    <svg id="graph"></svg>
+
+    <div id="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background: #ff4444;"></div>
+            <span>Incident (Central)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #4A90E2;"></div>
+            <span>Primary Ring (Local)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #F5A623;"></div>
+            <span>Secondary Ring (State/Support)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: #9B59B6;"></div>
+            <span>Tertiary Ring (Federal)</span>
+        </div>
+    </div>
+
+    <script>
+        // Graph dimensions
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        // Create SVG
+        const svg = d3.select("#graph")
+            .attr("width", width)
+            .attr("height", height);
+
+        // Define node data
+        const nodes = [
+            // Central node
+            { id: "incident", label: "THE INCIDENT", type: "central", color: "#ff4444", radius: 50 },
+
+            // Primary Ring (Blue)
+            { id: "local-ems", label: "Local EMS", type: "primary", color: "#4A90E2", radius: 35 },
+            { id: "local-fire", label: "Local Fire/PD", type: "primary", color: "#4A90E2", radius: 35 },
+            { id: "local-hospitals", label: "Local Hospitals", type: "primary", color: "#4A90E2", radius: 35 },
+            { id: "public-health-local", label: "Public Health\n(Local)", type: "primary", color: "#4A90E2", radius: 35 },
+
+            // Secondary Ring (Orange)
+            { id: "state-health", label: "State Public\nHealth", type: "secondary", color: "#F5A623", radius: 30 },
+            { id: "sema", label: "State Emergency\nMgmt (SEMA)", type: "secondary", color: "#F5A623", radius: 30 },
+            { id: "mutual-aid", label: "Mutual Aid\nPartners", type: "secondary", color: "#F5A623", radius: 30 },
+            { id: "ngos", label: "NGOs\n(Red Cross, etc.)", type: "secondary", color: "#F5A623", radius: 30 },
+
+            // Tertiary Ring (Purple)
+            { id: "cdc", label: "CDC", type: "tertiary", color: "#9B59B6", radius: 28 },
+            { id: "hhs", label: "HHS / ASPR", type: "tertiary", color: "#9B59B6", radius: 28 },
+            { id: "fema", label: "FEMA", type: "tertiary", color: "#9B59B6", radius: 28 },
+            { id: "dod", label: "DOD/National\nGuard", type: "tertiary", color: "#9B59B6", radius: 28 }
+        ];
+
+        // Define links
+        const links = [
+            // Central to Primary Ring
+            { source: "incident", target: "local-ems", color: "#4A90E2" },
+            { source: "incident", target: "local-fire", color: "#4A90E2" },
+            { source: "incident", target: "local-hospitals", color: "#4A90E2" },
+            { source: "incident", target: "public-health-local", color: "#4A90E2" },
+
+            // Primary Ring interconnections
+            { source: "local-ems", target: "local-fire", color: "#4A90E2" },
+            { source: "local-ems", target: "local-hospitals", color: "#4A90E2" },
+            { source: "local-ems", target: "public-health-local", color: "#4A90E2" },
+            { source: "local-fire", target: "local-hospitals", color: "#4A90E2" },
+            { source: "local-fire", target: "public-health-local", color: "#4A90E2" },
+            { source: "local-hospitals", target: "public-health-local", color: "#4A90E2" },
+
+            // Secondary Ring to Primary Ring
+            { source: "state-health", target: "public-health-local", color: "#F5A623" },
+            { source: "sema", target: "local-fire", color: "#F5A623" },
+            { source: "mutual-aid", target: "local-ems", color: "#F5A623" },
+            { source: "mutual-aid", target: "local-hospitals", color: "#F5A623" },
+            { source: "ngos", target: "local-hospitals", color: "#F5A623" },
+            { source: "ngos", target: "public-health-local", color: "#F5A623" },
+
+            // Tertiary to Secondary
+            { source: "cdc", target: "state-health", color: "#9B59B6" },
+            { source: "fema", target: "sema", color: "#9B59B6" },
+
+            // Tertiary interconnections
+            { source: "cdc", target: "hhs", color: "#9B59B6" },
+            { source: "cdc", target: "fema", color: "#9B59B6" },
+            { source: "cdc", target: "dod", color: "#9B59B6" },
+            { source: "hhs", target: "fema", color: "#9B59B6" },
+            { source: "hhs", target: "dod", color: "#9B59B6" },
+            { source: "fema", target: "dod", color: "#9B59B6" }
+        ];
+
+        // Create force simulation
+        const simulation = d3.forceSimulation(nodes)
+            .force("link", d3.forceLink(links).id(d => d.id).distance(d => {
+                // Dynamic distance based on node types
+                const sourceNode = nodes.find(n => n.id === d.source.id);
+                const targetNode = nodes.find(n => n.id === d.target.id);
+                if (sourceNode.type === "central") return 150;
+                if (sourceNode.type === "primary" && targetNode.type === "primary") return 120;
+                if (sourceNode.type === "secondary" || targetNode.type === "secondary") return 180;
+                return 200;
+            }).strength(0.3))
+            .force("charge", d3.forceManyBody().strength(-800))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("collision", d3.forceCollide().radius(d => d.radius + 20));
+
+        // Create link elements
+        const link = svg.append("g")
+            .selectAll("line")
+            .data(links)
+            .enter().append("line")
+            .attr("class", "link glow")
+            .style("stroke", d => d.color);
+
+        // Create node groups
+        const node = svg.append("g")
+            .selectAll("g")
+            .data(nodes)
+            .enter().append("g")
+            .attr("class", d => `node ${d.type === "central" ? "incident" : ""}`)
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended));
+
+        // Add circles to nodes
+        node.append("circle")
+            .attr("r", d => d.radius)
+            .style("fill", d => d.color);
+
+        // Add labels to nodes
+        node.append("text")
+            .attr("dy", ".35em")
+            .style("fill", "white")
+            .each(function(d) {
+                const lines = d.label.split('\n');
+                const text = d3.select(this);
+                lines.forEach((line, i) => {
+                    text.append("tspan")
+                        .attr("x", 0)
+                        .attr("dy", i === 0 ? -(lines.length - 1) * 6 : 12)
+                        .text(line);
+                });
+            });
+
+        // Add hover and click interactions
+        node.on("mouseenter", highlightConnections)
+            .on("mouseleave", resetHighlight)
+            .on("click", highlightConnections);
+
+        // Update positions on simulation tick
+        simulation.on("tick", () => {
+            link
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            node.attr("transform", d => `translate(${d.x},${d.y})`);
+        });
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Highlight function
+        function highlightConnections(event, d) {
+            // Find connected nodes
+            const connectedNodes = new Set([d.id]);
+            const connectedLinks = new Set();
+
+            links.forEach(link => {
+                if (link.source.id === d.id || link.target.id === d.id) {
+                    connectedLinks.add(link);
+                    connectedNodes.add(link.source.id);
+                    connectedNodes.add(link.target.id);
+                }
+            });
+
+            // Dim all nodes and links
+            node.classed("dimmed", node => !connectedNodes.has(node.id))
+                .classed("highlighted", node => node.id === d.id);
+
+            link.classed("dimmed", link => !connectedLinks.has(link))
+                .classed("highlighted", link => connectedLinks.has(link));
+        }
+
+        // Reset highlight
+        function resetHighlight() {
+            node.classed("dimmed", false)
+                .classed("highlighted", false);
+            link.classed("dimmed", false)
+                .classed("highlighted", false);
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            const newWidth = window.innerWidth;
+            const newHeight = window.innerHeight;
+            svg.attr("width", newWidth).attr("height", newHeight);
+            simulation.force("center", d3.forceCenter(newWidth / 2, newHeight / 2));
+            simulation.alpha(0.3).restart();
+        });
+    </script>
+</body>
+</html>
